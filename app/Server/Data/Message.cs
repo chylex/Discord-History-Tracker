@@ -12,5 +12,6 @@ public readonly struct Message {
 	public ulong? RepliedToId { get; init; }
 	public ImmutableList<Attachment> Attachments { get; init; }
 	public ImmutableList<Embed> Embeds { get; init; }
+	public ImmutableList<Component> Components { get; init; }
 	public ImmutableList<Reaction> Reactions { get; init; }
 }

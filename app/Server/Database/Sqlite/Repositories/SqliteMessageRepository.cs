@@ -60,6 +60,7 @@ sealed class SqliteMessageRepository(SqliteConnectionPool pool, SqliteDownloadRe
 			
 			await using var deleteMessageAttachmentsCmd = DeleteByMessageId(conn, "message_attachments");
 			await using var deleteMessageEmbedsCmd = DeleteByMessageId(conn, "message_embeds");
+			await using var deleteMessageComponentsCmd = DeleteByMessageId(conn, "message_components");
 			await using var deleteMessageReactionsCmd = DeleteByMessageId(conn, "message_reactions");
 			
 			await using var messageEditTimestampCmd = conn.Insert("message_edit_timestamps", [
@@ -78,6 +79,11 @@ sealed class SqliteMessageRepository(SqliteConnectionPool pool, SqliteDownloadRe
 			]);
 			
 			await using var messageEmbedCmd = conn.Insert("message_embeds", [
+				("message_id", SqliteType.Integer),
+				("json", SqliteType.Text),
+			]);
+			
+			await using var messageComponentCmd = conn.Insert("message_components", [
 				("message_id", SqliteType.Integer),
 				("json", SqliteType.Text),
 			]);
@@ -107,6 +113,7 @@ sealed class SqliteMessageRepository(SqliteConnectionPool pool, SqliteDownloadRe
 				
 				await ExecuteDeleteByMessageId(deleteMessageAttachmentsCmd, messageId);
 				await ExecuteDeleteByMessageId(deleteMessageEmbedsCmd, messageId);
+				await ExecuteDeleteByMessageId(deleteMessageComponentsCmd, messageId);
 				await ExecuteDeleteByMessageId(deleteMessageReactionsCmd, messageId);
 				
 				if (message.EditTimestamp is {} timestamp) {
@@ -152,6 +159,14 @@ sealed class SqliteMessageRepository(SqliteConnectionPool pool, SqliteDownloadRe
 						if (DownloadLinkExtractor.TryFromEmbedJson(embed.Json) is {} download) {
 							await downloadCollector.Add(download.ToPendingDownload());
 						}
+					}
+				}
+				
+				if (!message.Components.IsEmpty) {
+					foreach (Component component in message.Components) {
+						messageComponentCmd.Set(":message_id", messageId);
+						messageComponentCmd.Set(":json", component.Json);
+						await messageComponentCmd.ExecuteNonQueryAsync();
 					}
 				}
 				
@@ -250,6 +265,17 @@ sealed class SqliteMessageRepository(SqliteConnectionPool pool, SqliteDownloadRe
 			Json = reader.GetString(0),
 		});
 		
+		const string ComponentSql =
+			"""
+			SELECT json
+			FROM message_components
+			WHERE message_id = :message_id
+			""";
+		
+		await using var componentCmd = new MessageToManyCommand<Component>(conn, ComponentSql, static reader => new Component {
+			Json = reader.GetString(0),
+		});
+		
 		const string ReactionSql =
 			"""
 			SELECT emoji_id, emoji_name, emoji_flags, count
@@ -289,6 +315,7 @@ sealed class SqliteMessageRepository(SqliteConnectionPool pool, SqliteDownloadRe
 				RepliedToId = reader.IsDBNull(6) ? null : reader.GetUint64(6),
 				Attachments = await attachmentCmd.GetItems(messageId),
 				Embeds = await embedCmd.GetItems(messageId),
+				Components = await componentCmd.GetItems(messageId),
 				Reactions = await reactionsCmd.GetItems(messageId),
 			};
 		}

@@ -130,6 +130,81 @@
   margin-top: 0;
 }
 
+.message .component-container {
+  display: block;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-left: 4px solid rgba(255, 255, 255, 0.3);
+  border-radius: 4px;
+  max-width: 520px;
+}
+
+.message .component-section {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 4px;
+}
+
+.message .component-section-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.message .component-section-accessory {
+  flex-shrink: 0;
+}
+
+.message .component-text h1 {
+  font-size: 1.5em;
+  font-weight: bold;
+  margin: 2px 0 4px;
+}
+
+.message .component-text h2 {
+  font-size: 1.25em;
+  font-weight: bold;
+  margin: 2px 0 4px;
+}
+
+.message .component-text h3 {
+  font-size: 1em;
+  font-weight: bold;
+  margin: 2px 0 4px;
+}
+
+.message .component-text p {
+  margin: 2px 0;
+}
+
+.message .component-thumbnail {
+  max-width: 80px;
+  max-height: 80px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.message .component-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.message .component-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 16px;
+  min-height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 3px;
+  font-size: 14px;
+  text-decoration: none;
+  color: inherit;
+}
+
 .message code {
   background-color: #2e3136;
   border-radius: 5px;
