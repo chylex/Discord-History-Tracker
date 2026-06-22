@@ -158,6 +158,8 @@ static class ViewerJsonExport {
 			
 			E = message.Embeds.IsEmpty ? null : message.Embeds.Select(static embed => embed.Json).ToArray(),
 			
+			Co = message.Components.IsEmpty ? null : message.Components.Select(static component => component.Json).ToArray(),
+			
 			Re = message.Reactions.IsEmpty ? null : message.Reactions.Select(static reaction => new ViewerJson.JsonMessageReaction {
 				Id = reaction.EmojiId,
 				N = reaction.EmojiName,

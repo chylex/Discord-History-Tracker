@@ -293,6 +293,10 @@ const STATE = (function() {
 					});
 				}
 				
+				if (msg.components && msg.components.length > 0) {
+					obj.components = msg.components.map(component => JSON.stringify(component));
+				}
+				
 				if (msg.reactions.length > 0) {
 					obj.reactions = msg.reactions.filter(reaction => reaction.count > 0).map(reaction => {
 						const emoji = reaction.emoji;

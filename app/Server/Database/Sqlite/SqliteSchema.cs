@@ -13,7 +13,7 @@ using Microsoft.Data.Sqlite;
 namespace DHT.Server.Database.Sqlite;
 
 sealed class SqliteSchema(CustomSqliteConnection conn) {
-	internal const int Version = 11;
+	internal const int Version = 12;
 	
 	private static readonly Log Log = Log.ForType<SqliteSchema>();
 	
@@ -143,6 +143,14 @@ sealed class SqliteSchema(CustomSqliteConnection conn) {
 		                        """);
 		
 		await conn.ExecuteAsync("""
+		                        CREATE TABLE message_components (
+		                        	message_id INTEGER NOT NULL,
+		                        	json       TEXT NOT NULL,
+		                        	FOREIGN KEY (message_id) REFERENCES messages (message_id) ON UPDATE CASCADE ON DELETE CASCADE
+		                        )
+		                        """);
+		
+		await conn.ExecuteAsync("""
 		                        CREATE TABLE message_reactions (
 		                        	message_id  INTEGER NOT NULL,
 		                        	emoji_id    INTEGER,
@@ -173,6 +181,7 @@ sealed class SqliteSchema(CustomSqliteConnection conn) {
 		await CreateMessageAttachmentsTable(conn);
 		
 		await conn.ExecuteAsync("CREATE INDEX embeds_message_ix ON message_embeds(message_id)");
+		await conn.ExecuteAsync("CREATE INDEX components_message_ix ON message_components(message_id)");
 		await conn.ExecuteAsync("CREATE INDEX reactions_message_ix ON message_reactions(message_id)");
 		
 		await conn.ExecuteAsync("INSERT INTO metadata (key, value) VALUES ('version', " + Version + ")");
@@ -224,6 +233,7 @@ sealed class SqliteSchema(CustomSqliteConnection conn) {
 			{ 8, new SqliteSchemaUpgradeTo9() },
 			{ 9, new SqliteSchemaUpgradeTo10() },
 			{ 10, new SqliteSchemaUpgradeTo11() },
+			{ 11, new SqliteSchemaUpgradeTo12() },
 		};
 		
 		Perf perf = Log.Start("from version " + dbVersion);

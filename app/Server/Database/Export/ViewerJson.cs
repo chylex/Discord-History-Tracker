@@ -67,6 +67,9 @@ static class ViewerJson {
 		public string[]? E { get; init; }
 		
 		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public string[]? Co { get; init; }
+		
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 		public JsonMessageReaction[]? Re { get; init; }
 	}
 	

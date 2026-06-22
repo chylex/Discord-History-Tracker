@@ -23,7 +23,8 @@ export default (function() {
 		mentionUser: /&lt;@!?(\d+?)&gt;/g,
 		mentionChannel: /&lt;#(\d+?)&gt;/g,
 		customEmojiStatic: /&lt;:([^:]+):(\d+?)&gt;/g,
-		customEmojiAnimated: /&lt;a:([^:]+):(\d+?)&gt;/g
+		customEmojiAnimated: /&lt;a:([^:]+):(\d+?)&gt;/g,
+		componentHeading: /^(#{1,3}) (.*)$/gm,
 	};
 	
 	let templateChannelServer;
@@ -110,6 +111,125 @@ export default (function() {
 		return ext === ".png" || ext === ".gif" || ext === ".jpg" || ext === ".jpeg" || ext === ".webp" || ext === ".avif";
 	};
 	
+	const processInlineText = function(text) {
+		const animatedEmojiExtension = settings.enableAnimatedEmoji ? "gif" : "webp";
+		let processed = dom.escapeHTML(text);
+		
+		if (settings.enableFormatting) {
+			const escapeHtmlMatch = (full, match) => "&#" + match.charCodeAt(0) + ";";
+			processed = processed
+				.replace(regex.specialEscapedBacktick, "&#96;")
+				.replace(regex.formatCodeInline, (full, ignore, match) => "<code class='inline'>" + match.replace(regex.specialUnescaped, escapeHtmlMatch) + "</code>")
+				.replace(regex.specialEscapedSingle, escapeHtmlMatch)
+				.replace(regex.specialEscapedDouble, full => full.replace(/\\/g, "").replace(/(.)/g, escapeHtmlMatch))
+				.replace(regex.formatBold, "<b>$1</b>")
+				.replace(regex.formatUnderline, "<u>$1</u>")
+				.replace(regex.formatItalic1, "<i>$1</i>")
+				.replace(regex.formatItalic2, "<i>$1</i>")
+				.replace(regex.formatStrike, "<s>$1</s>");
+		}
+		
+		// noinspection HtmlUnknownTarget
+		processed = processed
+			.replace(regex.formatUrl, "<a href='$1' target='_blank' rel='noreferrer'>$1</a>")
+			.replace(regex.customEmojiStatic, (full, m1, m2) => getEmoji(m1, m2, "webp"))
+			.replace(regex.customEmojiAnimated, (full, m1, m2) => getEmoji(m1, m2, animatedEmojiExtension));
+		
+		return processed;
+	};
+	
+	const processComponentText = function(content) {
+		if (!content) {
+			return "";
+		}
+		
+		const lines = content.split("\n");
+		let html = "";
+		let pendingLines = [];
+		
+		const flushPending = function() {
+			if (pendingLines.length > 0) {
+				html += "<p>" + pendingLines.map(processInlineText).join("<br>") + "</p>";
+				pendingLines = [];
+			}
+		};
+		
+		for (const line of lines) {
+			const headingMatch = line.match(/^(#{1,3})\s+(.*)/);
+			if (headingMatch) {
+				flushPending();
+				const level = headingMatch[1].length;
+				html += "<h" + level + ">" + processInlineText(headingMatch[2]) + "</h" + level + ">";
+			}
+			else if (line === "") {
+				flushPending();
+			}
+			else {
+				pendingLines.push(line);
+			}
+		}
+		
+		flushPending();
+		return html;
+	};
+	
+	const renderComponent = function(component) {
+		if (!component || typeof component.type !== "number") {
+			return "";
+		}
+		
+		switch (component.type) {
+			case 17: { // Container
+				const children = (component.components || []).map(renderComponent).join("");
+				const style = component.accent_color ? " style='border-left-color: #" + component.accent_color.toString(16).padStart(6, "0") + "'" : "";
+				return "<div class='component-container'" + style + ">" + children + "</div>";
+			}
+			
+			case 9: { // Section
+				const textPart = "<div class='component-section-text'>" + (component.components || []).map(renderComponent).join("") + "</div>";
+				const accessoryPart = component.accessory ? "<div class='component-section-accessory'>" + renderComponent(component.accessory) + "</div>" : "";
+				return "<div class='component-section'>" + textPart + accessoryPart + "</div>";
+			}
+			
+			case 10: { // TextDisplay
+				return "<div class='component-text'>" + processComponentText(component.content || "") + "</div>";
+			}
+			
+			case 11: { // Thumbnail
+				if (!settings.enableImagePreviews) {
+					return "";
+				}
+				const mediaUrl = component.media && (component.media.url || component.media.proxyUrl);
+				if (!mediaUrl) {
+					return "";
+				}
+				const alt = dom.escapeHTML(component.description || "");
+				return "<img src='" + fileUrlProcessor(mediaUrl) + "' alt='" + alt + "' title='" + alt + "' class='component-thumbnail' onload='window.DISCORD.handleImageLoad(this)' onerror='window.DISCORD.handleImageLoadError(this)'>";
+			}
+			
+			case 1: { // Action Row
+				return "<div class='component-action-row'>" + (component.components || []).map(renderComponent).join("") + "</div>";
+			}
+			
+			case 2: { // Button
+				const emoji = component.emoji
+					? (component.emoji.id
+						? "<img src='" + fileUrlProcessor("https://cdn.discordapp.com/emojis/" + component.emoji.id + ".webp") + "' class='emoji' alt=''> "
+						: dom.escapeHTML(component.emoji.name || "") + " ")
+					: "";
+				const label = dom.escapeHTML(component.label || "");
+				const inner = emoji + label;
+				if (component.url) {
+					return "<a href='" + dom.escapeHTML(component.url) + "' target='_blank' rel='noreferrer' class='component-button'>" + inner + "</a>";
+				}
+				return "<span class='component-button'>" + inner + "</span>";
+			}
+			
+			default:
+				return (component.components || []).map(renderComponent).join("");
+		}
+	};
+	
 	return {
 		setup() {
 			templateChannelServer = new template([
@@ -130,7 +250,7 @@ export default (function() {
 				"<div>",
 				"<div class='reply-message'>{reply}</div>",
 				"<h2><strong class='username' title='{user.name}'>{user.displayName}</strong><span class='info time'>{timestamp}</span>{edit}{jump}</h2>",
-				"<div class='message'>{contents}{embeds}{attachments}</div>",
+				"<div class='message'>{contents}{embeds}{components}{attachments}</div>",
 				"{reactions}",
 				"</div>"
 			].join(""));
@@ -142,7 +262,7 @@ export default (function() {
 				"<div class='avatar'>{avatar}</div>",
 				"<div>",
 				"<h2><strong class='username' title='{user.name}'>{user.displayName}</strong><span class='info time'>{timestamp}</span>{edit}{jump}</h2>",
-				"<div class='message'>{contents}{embeds}{attachments}</div>",
+				"<div class='message'>{contents}{embeds}{components}{attachments}</div>",
 				"{reactions}",
 				"</div>",
 				"</div>",
@@ -261,6 +381,13 @@ export default (function() {
 							return templateEmbedUrl.apply(embed);
 						}
 					}).join("");
+				}
+				else if (property === "components") {
+					if (!value) {
+						return "";
+					}
+					
+					return value.map(renderComponent).join("");
 				}
 				else if (property === "attachments") {
 					if (!value) {

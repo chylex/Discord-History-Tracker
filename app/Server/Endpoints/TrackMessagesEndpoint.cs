@@ -56,6 +56,7 @@ sealed class TrackMessagesEndpoint(IDatabaseFile db) : BaseEndpoint {
 			RepliedToId = json.HasKey("repliedToId") ? json.RequireSnowflake("repliedToId", path) : null,
 			Attachments = json.HasKey("attachments") ? ReadAttachments(json.RequireArray("attachments", path + ".attachments"), path + ".attachments[]").ToImmutableList() : ImmutableList<Attachment>.Empty,
 			Embeds = json.HasKey("embeds") ? ReadEmbeds(json.RequireArray("embeds", path + ".embeds"), path + ".embeds[]").ToImmutableList() : ImmutableList<Embed>.Empty,
+			Components = json.HasKey("components") ? ReadComponents(json.RequireArray("components", path + ".components"), path + ".components[]").ToImmutableList() : ImmutableList<Component>.Empty,
 			Reactions = json.HasKey("reactions") ? ReadReactions(json.RequireArray("reactions", path + ".reactions"), path + ".reactions[]").ToImmutableList() : ImmutableList<Reaction>.Empty,
 		};
 	}
@@ -82,6 +83,12 @@ sealed class TrackMessagesEndpoint(IDatabaseFile db) : BaseEndpoint {
 	
 	private static IEnumerable<Embed> ReadEmbeds(JsonElement.ArrayEnumerator array, string path) {
 		return array.Select(ele => new Embed {
+			Json = ele.ValueKind == JsonValueKind.String ? ele.ToString() : throw new HttpException(HttpStatusCode.BadRequest, "Expected key '" + path + "' to be a string."),
+		});
+	}
+	
+	private static IEnumerable<Component> ReadComponents(JsonElement.ArrayEnumerator array, string path) {
+		return array.Select(ele => new Component {
 			Json = ele.ValueKind == JsonValueKind.String ? ele.ToString() : throw new HttpException(HttpStatusCode.BadRequest, "Expected key '" + path + "' to be a string."),
 		});
 	}

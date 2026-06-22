@@ -219,6 +219,10 @@ export default (function() {
 				obj["embeds"] = message.e.map(embed => JSON.parse(embed));
 			}
 			
+			if ("co" in message) {
+				obj["components"] = message.co.map(comp => JSON.parse(comp));
+			}
+			
 			if ("a" in message) {
 				obj["attachments"] = message.a;
 			}
