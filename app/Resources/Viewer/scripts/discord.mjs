@@ -199,7 +199,7 @@ export default (function() {
 				if (!settings.enableImagePreviews) {
 					return "";
 				}
-				const mediaUrl = component.media && (component.media.url || component.media.proxy_url);
+				const mediaUrl = component.media && (component.media.url || component.media.proxyUrl);
 				if (!mediaUrl) {
 					return "";
 				}
