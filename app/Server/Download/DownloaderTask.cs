@@ -20,7 +20,7 @@ sealed class DownloaderTask : IAsyncDisposable {
 	
 	private const int DefaultConcurrentDownloads = 4;
 	private const int QueueSize = 25;
-	private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+	private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
 	
 	private static int GetDownloadTaskCount(int? concurrentDownloads) {
 		return Math.Max(val1: 1, concurrentDownloads ?? DefaultConcurrentDownloads);
