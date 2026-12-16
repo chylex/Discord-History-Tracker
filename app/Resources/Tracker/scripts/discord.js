@@ -101,6 +101,10 @@ class DISCORD {
 			&& !!this.#transitionToGuildSync;
 	}
 	
+	static initialize() {
+		window.DHT_ON_UNLOAD.push(() => this.stopLoadingOlderMessages());
+	}
+	
 	static getMessageOuterElement() {
 		return DOM.queryReactClass("messagesWrapper");
 	}
@@ -109,11 +113,28 @@ class DISCORD {
 		return DOM.queryReactClass("scroller", this.getMessageOuterElement());
 	}
 	
+	static #loadOlderMessagesTimer = 0;
+	
 	static loadOlderMessages() {
+		this.stopLoadingOlderMessages();
+		
+		const outerElement = this.getMessageOuterElement();
 		const view = this.getMessageScrollerElement();
 		
-		if (view.scrollTop > 0) {
-			view.scrollTop = 0;
+		this.#loadOlderMessagesTimer = window.setInterval(() => {
+			if (view.scrollTop > 0) {
+				view.scrollTop -= outerElement.clientHeight;
+			}
+			else {
+				view.scrollTop = (view.scrollHeight - outerElement.clientHeight) / 2;
+			}
+		}, 300);
+	}
+	
+	static stopLoadingOlderMessages() {
+		if (this.#loadOlderMessagesTimer !== 0) {
+			window.clearInterval(this.#loadOlderMessagesTimer);
+			this.#loadOlderMessagesTimer = 0;
 		}
 	}
 	
@@ -130,6 +151,8 @@ class DISCORD {
 		const previousMessages = new Set();
 		
 		const onMessageElementsChanged = force => {
+			this.stopLoadingOlderMessages();
+			
 			const messages = this.getMessagesFromSelectedChannel();
 			if (!messages || !messages.ready || messages.loadingMore) {
 				return false;
@@ -156,19 +179,7 @@ class DISCORD {
 			return true;
 		};
 		
-		let debounceTimer;
-		
-		/**
-		 * Do not trigger the callback too often due to autoscrolling.
-		 */
-		const onMessageElementsChangedLater = function() {
-			window.clearTimeout(debounceTimer);
-			debounceTimer = window.setTimeout(onMessageElementsChanged, 100);
-		};
-		
-		const observer = new MutationObserver(function() {
-			onMessageElementsChangedLater();
-		});
+		const observer = new MutationObserver(() => onMessageElementsChanged());
 		
 		let skipsLeft = 0;
 		let observedElement = null;
@@ -195,7 +206,9 @@ class DISCORD {
 			if (observedElement) {
 				console.debug("[DHT] Observed message container.");
 				observer.observe(observedElement, { childList: true });
-				onMessageElementsChangedLater();
+				
+				previousMessages.clear();
+				onMessageElementsChanged(true);
 			}
 		}, 400);
 		

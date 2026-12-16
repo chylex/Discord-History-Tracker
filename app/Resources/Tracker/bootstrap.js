@@ -20,6 +20,8 @@
 	window.DHT_LOADED = true;
 	window.DHT_ON_UNLOAD = [];
 	
+	DISCORD.initialize();
+	
 	const port = 0; /*[PORT]*/
 	const token = "/*[TOKEN]*/";
 	STATE.setup(port, token);
@@ -144,6 +146,7 @@
 		else {
 			isSending = false;
 			GUI.deleteTrackingStyles();
+			DISCORD.stopLoadingOlderMessages();
 		}
 	});
 	
